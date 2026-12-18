@@ -240,7 +240,31 @@ input[data-money]{text-align:right;font-variant-numeric:tabular-nums;font-weight
         <section id="tab-dashboard" class="space-y-5">
           <!-- FILTER BAR -->
           <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center gap-2.5">
-            <select id="dashBulan" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium"></select>
+            <div class="relative" id="bulanDropdownWrap">
+              <button type="button" id="dashBulanBtn" onclick="toggleBulanDropdown()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 flex items-center justify-between gap-2 min-w-[165px] hover:bg-slate-100" style="min-height:42px;border:1.5px solid var(--line);border-radius:12px">
+                <span id="dashBulanLabel" class="truncate">Bulan</span>
+                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+              </button>
+              <div id="dashBulanMenu" class="hidden absolute left-0 mt-1.5 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-40">
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                  <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                    <input type="checkbox" id="bulanCheckAll" onchange="toggleAllBulan(this.checked)" class="w-4 h-4 accent-blue-600 rounded" style="min-height:0">
+                    <span>Semua Bulan</span>
+                  </label>
+                  <button type="button" onclick="selectCurrentMonthOnly()" class="text-[11px] font-bold text-blue-600 hover:underline">Bulan Ini</button>
+                </div>
+                <div id="bulanCheckboxGrid" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                <div class="flex items-center justify-between gap-2 pt-2.5 mt-2.5 border-t border-slate-100">
+                  <div class="flex gap-1">
+                    <button type="button" onclick="selectQuarter(1)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-[10px] font-bold text-slate-600">Q1</button>
+                    <button type="button" onclick="selectQuarter(2)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-[10px] font-bold text-slate-600">Q2</button>
+                    <button type="button" onclick="selectQuarter(3)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-[10px] font-bold text-slate-600">Q3</button>
+                    <button type="button" onclick="selectQuarter(4)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-[10px] font-bold text-slate-600">Q4</button>
+                  </div>
+                  <button type="button" onclick="closeBulanDropdown();loadDashboard()" class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">Terapkan</button>
+                </div>
+              </div>
+            </div>
             <select id="dashTahun" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-medium"></select>
             <select id="dashCustomer" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm flex-1 min-w-[150px]"><option value="ALL">Semua Customer</option></select>
             <select id="dashCrane" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm"><option value="ALL">Semua Jenis Crane</option><option value="25 Ton">Crane 25 Ton</option><option value="50 Ton">Crane 50 Ton</option></select>
@@ -352,22 +376,192 @@ input[data-money]{text-align:right;font-variant-numeric:tabular-nums;font-weight
     }
     function formatRupiah(n) { return 'Rp' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
 
+    const BULAN_SINGKAT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+    function initBulanCheckboxes(defaultMonth) {
+      const grid = document.getElementById('bulanCheckboxGrid');
+      grid.innerHTML = BULAN_NAMA.map((nama, idx) => {
+        const m = idx + 1;
+        const checked = m === defaultMonth ? 'checked' : '';
+        return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer select-none font-medium text-slate-700">
+          <input type="checkbox" class="bulan-cb w-4 h-4 accent-blue-600 rounded" value="${m}" ${checked} onchange="onBulanCheckboxChange()" style="min-height:0">
+          <span>${nama}</span>
+        </label>`;
+      }).join('');
+      syncBulanUI();
+    }
+
+    function getSelectedMonths() {
+      return [...document.querySelectorAll('.bulan-cb:checked')].map(cb => Number(cb.value)).sort((a, b) => a - b);
+    }
+
+    function syncBulanUI() {
+      const selected = getSelectedMonths();
+      const checkAll = document.getElementById('bulanCheckAll');
+      if (checkAll) {
+        checkAll.checked = selected.length === 12;
+        checkAll.indeterminate = selected.length > 0 && selected.length < 12;
+      }
+      const lbl = document.getElementById('dashBulanLabel');
+      if (!lbl) return;
+      if (selected.length === 0 || selected.length === 12) {
+        lbl.innerText = 'Semua Bulan';
+      } else if (selected.length === 1) {
+        lbl.innerText = BULAN_NAMA[selected[0] - 1];
+      } else if (selected.length <= 3) {
+        lbl.innerText = selected.map(m => BULAN_SINGKAT[m - 1]).join(', ') + ` (${selected.length} Bln)`;
+      } else {
+        lbl.innerText = `${selected.length} Bulan Dipilih`;
+      }
+    }
+
+    function onBulanCheckboxChange() {
+      syncBulanUI();
+    }
+
+    function toggleAllBulan(checked) {
+      document.querySelectorAll('.bulan-cb').forEach(cb => { cb.checked = checked; });
+      syncBulanUI();
+    }
+
+    function selectCurrentMonthOnly() {
+      const cur = new Date().getMonth() + 1;
+      document.querySelectorAll('.bulan-cb').forEach(cb => { cb.checked = Number(cb.value) === cur; });
+      syncBulanUI();
+    }
+
+    function selectQuarter(q) {
+      const start = (q - 1) * 3 + 1;
+      const end = start + 2;
+      document.querySelectorAll('.bulan-cb').forEach(cb => {
+        const v = Number(cb.value);
+        cb.checked = v >= start && v <= end;
+      });
+      syncBulanUI();
+    }
+
+    function toggleBulanDropdown() {
+      document.getElementById('dashBulanMenu').classList.toggle('hidden');
+    }
+
+    function closeBulanDropdown() {
+      const menu = document.getElementById('dashBulanMenu');
+      if (menu) menu.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('bulanDropdownWrap');
+      if (wrap && !wrap.contains(e.target)) closeBulanDropdown();
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       const now = new Date();
-      document.getElementById('dashBulan').innerHTML = '<option value="ALL">Semua Bulan</option>' + BULAN_NAMA.map((n, i) => `<option value="${i+1}" ${i+1===now.getMonth()+1?'selected':''}>${n}</option>`).join('');
+      initBulanCheckboxes(now.getMonth() + 1);
       let yHtml = '';
       for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 1; y++) yHtml += `<option value="${y}" ${y===now.getFullYear()?'selected':''}>${y}</option>`;
       document.getElementById('dashTahun').innerHTML = yHtml;
       loadDashboard();
       setInterval(() => { if (!document.hidden) loadDashboard(); }, 5 * 60 * 1000);
     });
+
     // DASHBOARD
     function getDashboardFilters() {
+      const selectedMonths = getSelectedMonths();
+      // Jika tepat 1 bulan dipilih, kirim nomor bulannya; jika 2+ bulan / semua / kosong, ambil setahun penuh (ALL) lalu filter di sisi browser
+      const apiBulan = selectedMonths.length === 1 ? String(selectedMonths[0]) : 'ALL';
       return {
-        bulan: document.getElementById('dashBulan').value, tahun: document.getElementById('dashTahun').value,
-        customer: document.getElementById('dashCustomer').value, jenisCrane: document.getElementById('dashCrane').value,
+        bulan: apiBulan,
+        selectedMonths: selectedMonths,
+        tahun: document.getElementById('dashTahun').value,
+        customer: document.getElementById('dashCustomer').value,
+        jenisCrane: document.getElementById('dashCrane').value,
         areaKerja: document.getElementById('dashArea').value
       };
+    }
+
+    function aggregateMultiMonthData(res, selectedMonths, tahun) {
+      if (!selectedMonths || selectedMonths.length === 0 || selectedMonths.length === 1 || selectedMonths.length === 12) {
+        return res;
+      }
+      const monthSet = new Set(selectedMonths);
+      const matchMonth = (tgl) => {
+        const m = Number(String(tgl || '').substring(5, 7));
+        return monthSet.has(m);
+      };
+
+      const monthlyTS = (res.monthlyTimesheets || []).filter(t => matchMonth(t.tanggal));
+      const monthlyBBM = (res.monthlyBBM || []).filter(b => matchMonth(b.tanggal));
+
+      let totalJam = 0, totalHM = 0, totalShift = 0, totalBiaya = 0, totalSaving = 0;
+      let biaya25 = 0, shift25 = 0, count25 = 0;
+      let biaya50 = 0, shift50 = 0, count50 = 0;
+      const dailyMap = {};
+
+      monthlyTS.forEach(t => {
+        const jam = Number(t.durasiJam) || 0;
+        const hm = Number(t.selisihHM) || 0;
+        const shift = Number(t.shiftTerhitung) || 0;
+        const biaya = Number(t.biayaSewa) || 0;
+        const saving = Number(t.savingCost) || 0;
+
+        totalJam += jam;
+        totalHM += hm;
+        totalShift += shift;
+        totalBiaya += biaya;
+        totalSaving += saving;
+
+        if (t.jenisCrane === '25 Ton') { biaya25 += biaya; shift25 += shift; count25++; }
+        else if (t.jenisCrane === '50 Ton') { biaya50 += biaya; shift50 += shift; count50++; }
+
+        const k = String(t.tanggal || '').substring(0, 7);
+        if (!dailyMap[k]) dailyMap[k] = { biaya25: 0, biaya50: 0, jam: 0, bbm: 0 };
+        if (t.jenisCrane === '25 Ton') dailyMap[k].biaya25 += biaya;
+        else dailyMap[k].biaya50 += biaya;
+        dailyMap[k].jam += jam;
+      });
+
+      let totalLiterBBM = 0, totalHMBBM = 0;
+      monthlyBBM.forEach(b => {
+        const liter = Number(b.totalLiter) || 0;
+        const hm = Number(b.selisihHM) || 0;
+        totalLiterBBM += liter;
+        totalHMBBM += hm;
+        const k = String(b.tanggal || '').substring(0, 7);
+        if (!dailyMap[k]) dailyMap[k] = { biaya25: 0, biaya50: 0, jam: 0, bbm: 0 };
+        dailyMap[k].bbm += liter;
+      });
+
+      const chartDates = Object.keys(dailyMap).sort();
+      const periodeLabel = selectedMonths.map(m => BULAN_SINGKAT[m - 1]).join(', ') + ' ' + tahun;
+
+      return Object.assign({}, res, {
+        periode: periodeLabel,
+        kpi: {
+          totalPenggunaan: monthlyTS.length,
+          totalJam: Number(totalJam.toFixed(2)),
+          totalHM: Number(totalHM.toFixed(2)),
+          totalShift: Number(totalShift.toFixed(2)),
+          totalLiterBBM: Number(totalLiterBBM.toFixed(2)),
+          avgKonsumsiBBM: totalHMBBM > 0 ? Number((totalLiterBBM / totalHMBBM).toFixed(2)) : 0,
+          biaya25: biaya25,
+          biaya50: biaya50,
+          totalBiaya: totalBiaya,
+          totalSaving: totalSaving
+        },
+        perCrane: {
+          c25: { count: count25, shift: Number(shift25.toFixed(2)), biaya: biaya25 },
+          c50: { count: count50, shift: Number(shift50.toFixed(2)), biaya: biaya50 }
+        },
+        chart: {
+          dates: chartDates,
+          biaya25: chartDates.map(d => dailyMap[d].biaya25),
+          biaya50: chartDates.map(d => dailyMap[d].biaya50),
+          jam: chartDates.map(d => Number(dailyMap[d].jam.toFixed(2))),
+          bbm: chartDates.map(d => dailyMap[d].bbm)
+        },
+        monthlyTimesheets: monthlyTS,
+        monthlyBBM: monthlyBBM
+      });
     }
 
     async function fetchPublicDashboardData(filters) {
@@ -449,11 +643,14 @@ input[data-money]{text-align:right;font-variant-numeric:tabular-nums;font-weight
     }
 
     function loadDashboard() {
+      closeBulanDropdown();
       showLoader('Memuat dashboard...');
-      fetchPublicDashboardData(getDashboardFilters())
+      const filters = getDashboardFilters();
+      fetchPublicDashboardData(filters)
         .then(res => {
           hideLoader();
-          applyDashboardData(res);
+          const finalRes = aggregateMultiMonthData(res, filters.selectedMonths, filters.tahun);
+          applyDashboardData(finalRes);
         })
         .catch(err => {
           hideLoader();
